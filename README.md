@@ -8,6 +8,8 @@ Groups mobile crash reports into issues, tracks those issues across weekly files
 
 ![issues](docs/screenshot-issues.jpg)
 
+**Live Application:** [https://3-82-21-100.sslip.io/](https://3-82-21-100.sslip.io/) — Deployed on AWS EC2 and accessible through a web browser.
+
 ## Requirements
 
 * Python **3.10+** (developed and tested on **Windows 11** with Python 3.11.9; nothing is OS-specific).
