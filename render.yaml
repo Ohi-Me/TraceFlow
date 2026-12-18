@@ -1,0 +1,13 @@
+# One-click deploy of the web UI on Render (https://render.com/docs/blueprint-spec).
+# No dependencies: the app is pure standard-library Python.
+services:
+  - type: web
+    name: traceflow
+    runtime: python
+    plan: free
+    buildCommand: python --version
+    startCommand: python -m traceflow --state /tmp/traceflow.db serve --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.traceflow/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+# The weekly files are large; they ship inside data/sample-data.zip and are
+# extracted on first use (python -m traceflow sample).
+data/*.txt
+.venv/
+.env

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TraceFlow · crash report categoriser</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="tf-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1a1a"/><stop offset=".5" stop-color="#0a0a0a"/><stop offset="1" stop-color="#3a3a3a"/></linearGradient></defs>
+        <rect width="40" height="40" rx="11" fill="url(#tf-g)"/>
+        <path d="M8 25h5l3-9 4 14 3.5-10 2.5 5H32" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="32" cy="25" r="2.6" fill="#fff"/>
+      </svg>
+      <div>
+        <div class="brand-name">TraceFlow</div>
+        <div class="brand-sub">crash intelligence · week over week</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn ghost icon" id="theme-toggle" title="Toggle light / dark" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn danger-ghost" id="reset-btn" title="Clear all state and start from scratch">
+        <svg viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M5.5 15a7 7 0 0 0 12.3 2.2M18.5 9A7 7 0 0 0 6.2 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Reset
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="hero">
+      <div>
+        <h1>Every crash, <em>grouped into the issue it belongs to.</em></h1>
+        <p>Drop in a weekly crash report file. TraceFlow fingerprints each stack trace, follows issues across releases and code changes, and ranks them by the users they hurt right now.</p>
+      </div>
+      <div class="hero-badges">
+        <span class="hero-badge"><i></i>Stable issue IDs</span>
+        <span class="hero-badge"><i></i>new · ongoing · back · quiet</span>
+        <span class="hero-badge"><i></i>State survives restarts</span>
+      </div>
+    </section>
+    <section class="panel ingest" id="ingest">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a weekly report file">
+        <input type="file" id="file-input" accept=".txt,.log,text/plain" hidden>
+        <svg viewBox="0 0 24 24" class="dz-icon"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>
+          <div class="dz-title">Drop the next weekly report file</div>
+          <div class="dz-sub">or <span class="link">browse</span> · files are processed in the order you add them</div>
+        </div>
+      </div>
+      <div class="samples" id="samples"></div>
+    </section>
+
+    <section class="timeline" id="timeline" hidden></section>
+
+    <section class="summary" id="summary" hidden></section>
+
+    <section class="panel issues-panel" id="issues-panel" hidden>
+      <div class="toolbar">
+        <div class="tabs" id="status-tabs" role="tablist"></div>
+        <div class="toolbar-right">
+          <label class="search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="search" type="search" placeholder="Filter by title, class, ID…" autocomplete="off">
+          </label>
+          <select id="sort" aria-label="Sort issues">
+            <option value="rank">Most hurtful now</option>
+            <option value="users_now">Users this file</option>
+            <option value="users">Total users</option>
+            <option value="reports">Total reports</option>
+            <option value="last_seen">Last seen</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="issues" id="issues-table">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Issue</th>
+              <th>Status</th>
+              <th class="num" title="Distinct users in the latest file. Ranking weights users whose app crashed 1 and users with only caught errors 0.25">Users now</th>
+              <th title="Reports per processed file">Per file</th>
+              <th class="num">Reports</th>
+              <th class="num">Users</th>
+              <th>First / last seen</th>
+              <th>Releases</th>
+            </tr>
+          </thead>
+          <tbody id="issues-body"></tbody>
+        </table>
+        <div class="empty-row" id="no-match" hidden>No issues match this filter.</div>
+      </div>
+    </section>
+
+    <section class="empty" id="empty-state">
+      <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2>No reports processed yet</h2>
+      <p>Add the first weekly file, or try the sample weeks above. Each file you add after that updates every issue's status:
+        <b class="pill new">new</b> <b class="pill ongoing">ongoing</b> <b class="pill back">back</b> <b class="pill quiet">quiet</b></p>
+      <div class="flow-steps">
+        <div class="flow-step"><b>1</b><h3>Validate &amp; dedupe</h3><p>Malformed reports and report IDs seen before are set aside and counted, never grouped.</p></div>
+        <div class="flow-step"><b>2</b><h3>Fingerprint</h3><p>Root exception, normalised message and the app frame that actually failed form the signature.</p></div>
+        <div class="flow-step"><b>3</b><h3>Track &amp; rank</h3><p>Issues keep their ID across files and code moves, and are ranked by users affected now.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-scrim" data-close></div>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Issue details">
+      <div class="drawer-head">
+        <div class="drawer-meta" id="drawer-meta"></div>
+        <button class="btn ghost icon" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </div>
+  </aside>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button class="btn ghost icon" data-close-modal aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="busy" id="busy" hidden>
+    <div class="busy-card"><div class="spinner"></div><div id="busy-text">Processing…</div></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
